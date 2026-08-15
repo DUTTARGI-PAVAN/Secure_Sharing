@@ -5,6 +5,7 @@ import { randomUUID } from "crypto";
 import { s3Client, BUCKET_NAME } from "../lib/s3";
 import { prisma } from "../lib/prisma";
 import { authenticate, AuthRequest } from "../middleware/auth";
+import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 
 const router = Router();
 
@@ -88,5 +89,67 @@ router.get("/:id/download-url", async (req: AuthRequest, res: Response) => {
       res.status(500).json({ error: "Something went wrong" });
     }
   });
+
+  // 4. Delete a file (removes from S3 and database)
+router.delete("/:id", async (req: AuthRequest, res: Response) => {
+  try {
+    const fileId = String(req.params.id);
+
+    const file = await prisma.file.findUnique({ where: { id: fileId } });
+
+    if (!file) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    if (file.ownerId !== req.userId) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+
+    // Delete from S3 first
+    await s3Client.send(
+      new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: file.key })
+    );
+
+    // Then delete the database record
+    await prisma.file.delete({ where: { id: fileId } });
+
+    res.json({ message: "File deleted successfully" });
+  } catch (err) {
+    console.error("Delete file error:", err);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+// 5. Rename a file
+router.patch("/:id", async (req: AuthRequest, res: Response) => {
+  try {
+    const fileId = String(req.params.id);
+    const { name } = req.body;
+
+    if (!name) {
+      return res.status(400).json({ error: "name is required" });
+    }
+
+    const file = await prisma.file.findUnique({ where: { id: fileId } });
+
+    if (!file) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    if (file.ownerId !== req.userId) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+
+    const updated = await prisma.file.update({
+      where: { id: fileId },
+      data: { name },
+    });
+
+    res.json({ file: updated });
+  } catch (err) {
+    console.error("Rename file error:", err);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
 
 export default router;
