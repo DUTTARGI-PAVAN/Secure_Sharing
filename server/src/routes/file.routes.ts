@@ -51,6 +51,33 @@ router.post("/upload-url", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// Confirm upload completed (called after successful S3 PUT)
+router.patch("/:id/confirm", async (req: AuthRequest, res: Response) => {
+  try {
+    const fileId = String(req.params.id);
+
+    const file = await prisma.file.findUnique({ where: { id: fileId } });
+
+    if (!file) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    if (file.ownerId !== req.userId) {
+      return res.status(403).json({ error: "Access denied" });
+    }
+
+    const updated = await prisma.file.update({
+      where: { id: fileId },
+      data: { uploadedAt: new Date() },
+    });
+
+    res.json({ file: updated });
+  } catch (err) {
+    console.error("Confirm upload error:", err);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
 // 2. List the logged-in user's files
 router.get("/", async (req: AuthRequest, res: Response) => {
   try {

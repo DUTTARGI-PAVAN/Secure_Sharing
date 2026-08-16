@@ -17,15 +17,27 @@ model User {
 }
 
 model File {
-  id        String    @id @default(cuid())
-  name      String
-  key       String
-  size      Int
-  mimeType  String
-  isPublic  Boolean   @default(false)
-  password  String?
-  expiresAt DateTime?
-  owner     User      @relation(fields: [ownerId], references: [id])
-  ownerId   String
-  createdAt DateTime  @default(now())
+  id           String      @id @default(cuid())
+  name         String
+  key          String
+  size         Int
+  mimeType     String
+  uploadedAt   DateTime?
+  owner        User        @relation(fields: [ownerId], references: [id])
+  ownerId      String
+  createdAt    DateTime    @default(now())
+  shareLinks   ShareLink[]
+}
+
+model ShareLink {
+  id          String    @id @default(cuid())
+  token       String    @unique @default(cuid())
+  file        File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  fileId      String
+  isPublic    Boolean   @default(true)
+  password    String?
+  expiresAt   DateTime?
+  maxDownloads Int?
+  downloadCount Int      @default(0)
+  createdAt   DateTime  @default(now())
 }
