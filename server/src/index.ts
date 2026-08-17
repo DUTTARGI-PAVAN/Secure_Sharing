@@ -8,6 +8,7 @@ import fileRoutes from "./routes/file.routes";
 import shareRoutes from "./routes/share.routes";
 import folderRoutes from "./routes/folder.routes";
 import { scheduleCleanupJob } from "./jobs/cleanupExpiredLinks";
+import teamRoutes from "./routes/team.routes";
 
 const app = express();
 
@@ -18,6 +19,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/files", fileRoutes);
 app.use("/api", shareRoutes);
 app.use("/api/folders", folderRoutes);
+app.use("/api/teams", teamRoutes);
 
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });

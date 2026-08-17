@@ -208,6 +208,12 @@ export default function DashboardPage() {
           <h1 className="text-2xl font-bold">My Files</h1>
           <div className="flex gap-4 items-center">
             <button
+              onClick={() => router.push("/teams")}
+              className="text-sm text-gray-600 hover:text-black underline"
+            >
+              Teams
+            </button>
+            <button
               onClick={handleCreateFolder}
               className="text-sm bg-gray-100 px-3 py-1.5 rounded hover:bg-gray-200"
             >

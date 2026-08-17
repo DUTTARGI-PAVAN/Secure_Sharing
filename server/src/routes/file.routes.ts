@@ -12,6 +12,7 @@ import {
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
 } from "@aws-sdk/client-s3";
+import { hasTeamPermission } from "../lib/permissions";
 
 const router = Router();
 
@@ -21,10 +22,15 @@ router.use(authenticate);
 // 1. Request a pre-signed upload URL
 router.post("/upload-url", async (req: AuthRequest, res: Response) => {
   try {
-    const { fileName, fileType, fileSize, folderId } = req.body;
+    const { fileName, fileType, fileSize, folderId, teamId } = req.body;
 
     if (!fileName || !fileType || !fileSize) {
       return res.status(400).json({ error: "fileName, fileType, fileSize required" });
+    }
+
+    if (teamId) {
+      const canUpload = await hasTeamPermission(req.userId!, teamId, "upload");
+      if (!canUpload) return res.status(403).json({ error: "No upload permission in this team" });
     }
 
     // Unique S3 key so files never collide, even with same name
@@ -48,6 +54,7 @@ router.post("/upload-url", async (req: AuthRequest, res: Response) => {
         mimeType: fileType,
         ownerId: req.userId!,
         folderId: folderId || null,
+        teamId: teamId || null,
       },
     });
 
@@ -215,9 +222,17 @@ router.patch("/:id/confirm", async (req: AuthRequest, res: Response) => {
 router.get("/", async (req: AuthRequest, res: Response) => {
   try {
     const folderId = req.query.folderId ? String(req.query.folderId) : null;
+    const teamId = req.query.teamId ? String(req.query.teamId) : null;
+
+    if (teamId) {
+      const canView = await hasTeamPermission(req.userId!, teamId, "view");
+      if (!canView) return res.status(403).json({ error: "Not a member of this team" });
+    }
 
     const files = await prisma.file.findMany({
-      where: { ownerId: req.userId!, folderId },
+      where: teamId
+        ? { teamId, folderId }
+        : { ownerId: req.userId!, folderId, teamId: null },
       orderBy: { createdAt: "desc" },
     });
     res.json({ files });
@@ -263,7 +278,10 @@ router.delete("/:id", async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: "File not found" });
     }
 
-    if (file.ownerId !== req.userId) {
+    if (file.teamId) {
+      const canDelete = await hasTeamPermission(req.userId!, file.teamId, "delete");
+      if (!canDelete) return res.status(403).json({ error: "Access denied" });
+    } else if (file.ownerId !== req.userId) {
       return res.status(403).json({ error: "Access denied" });
     }
 

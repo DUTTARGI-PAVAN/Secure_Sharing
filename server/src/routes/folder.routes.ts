@@ -1,6 +1,7 @@
 import { Router, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { authenticate, AuthRequest } from "../middleware/auth";
+import { hasTeamPermission } from "../lib/permissions";
 
 const router = Router();
 
@@ -9,7 +10,12 @@ router.use(authenticate);
 // Create a folder
 router.post("/", async (req: AuthRequest, res: Response) => {
   try {
-    const { name, parentId } = req.body;
+    const { name, parentId, teamId } = req.body;
+
+    if (teamId) {
+      const canUpload = await hasTeamPermission(req.userId!, teamId, "upload");
+      if (!canUpload) return res.status(403).json({ error: "No permission in this team" });
+    }
 
     if (!name) {
       return res.status(400).json({ error: "name is required" });
@@ -28,6 +34,7 @@ router.post("/", async (req: AuthRequest, res: Response) => {
         name,
         ownerId: req.userId!,
         parentId: parentId || null,
+        teamId: teamId || null,
       },
     });
 
@@ -43,14 +50,24 @@ router.post("/", async (req: AuthRequest, res: Response) => {
 router.get("/", async (req: AuthRequest, res: Response) => {
   try {
     const folderId = req.query.folderId ? String(req.query.folderId) : null;
+    const teamId = req.query.teamId ? String(req.query.teamId) : null;
+
+    if (teamId) {
+      const canView = await hasTeamPermission(req.userId!, teamId, "view");
+      if (!canView) return res.status(403).json({ error: "Not a member of this team" });
+    }
 
     const [folders, files] = await Promise.all([
       prisma.folder.findMany({
-        where: { ownerId: req.userId!, parentId: folderId },
+        where: teamId
+          ? { teamId, parentId: folderId }
+          : { ownerId: req.userId!, parentId: folderId, teamId: null },
         orderBy: { name: "asc" },
       }),
       prisma.file.findMany({
-        where: { ownerId: req.userId!, folderId },
+        where: teamId
+          ? { teamId, folderId }
+          : { ownerId: req.userId!, folderId, teamId: null },
         orderBy: { createdAt: "desc" },
       }),
     ]);

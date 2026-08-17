@@ -8,13 +8,14 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  name      String?
-  email     String   @unique
-  password  String
-  files     File[]
-  folders   Folder[]
-  createdAt DateTime @default(now())
+  id          String       @id @default(cuid())
+  name        String?
+  email       String       @unique
+  password    String
+  files       File[]
+  folders     Folder[]
+  teamMembers TeamMember[]
+  createdAt   DateTime     @default(now())
 }
 
 model Folder {
@@ -26,9 +27,10 @@ model Folder {
   parentId  String?
   children  Folder[] @relation("FolderToFolder")
   files     File[]
+  team      Team?    @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  teamId    String?
   createdAt DateTime @default(now())
 }
-
 model File {
   id           String      @id @default(cuid())
   name         String
@@ -40,6 +42,8 @@ model File {
   ownerId      String
   folder       Folder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
   folderId     String?
+  team         Team?       @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  teamId       String?
   createdAt    DateTime    @default(now())
   shareLinks   ShareLink[]
 }
