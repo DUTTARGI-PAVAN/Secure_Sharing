@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
+import { sendWelcomeEmail } from "../lib/email";
 
 const router = Router();
 
@@ -27,6 +28,9 @@ router.post("/signup", async (req, res) => {
     const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET!, {
       expiresIn: "7d",
     });
+
+    // Fire-and-forget — don't block the response on email sending
+    sendWelcomeEmail(user.email, user.name || "");
 
     res.status(201).json({
       token,

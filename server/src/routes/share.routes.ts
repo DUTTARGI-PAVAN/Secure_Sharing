@@ -5,6 +5,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client, BUCKET_NAME } from "../lib/s3";
 import { prisma } from "../lib/prisma";
 import { authenticate, AuthRequest } from "../middleware/auth";
+import { sendShareNotificationEmail } from "../lib/email";
 
 const router = Router();
 
@@ -57,7 +58,7 @@ router.get("/files/:fileId/share", authenticate, async (req: AuthRequest, res: R
 router.post("/files/:fileId/share", authenticate, async (req: AuthRequest, res: Response) => {
     try {
       const fileId = String(req.params.fileId);
-      const { password, expiresInHours, maxDownloads, isPublic } = req.body;
+      const { password, expiresInHours, maxDownloads, isPublic, recipientEmail } = req.body;
   
       const file = await prisma.file.findUnique({ where: { id: fileId } });
   
@@ -79,16 +80,23 @@ router.post("/files/:fileId/share", authenticate, async (req: AuthRequest, res: 
         },
       });
   
-      res.status(201).json({
-        shareLink: {
-          id: shareLink.id,
-          token: shareLink.token,
-          url: `${process.env.CLIENT_URL}/share/${shareLink.token}`,
-          hasPassword: !!hashedPassword,
-          expiresAt: shareLink.expiresAt,
-          maxDownloads: shareLink.maxDownloads,
-        },
-      });
+      const shareUrl = `${process.env.CLIENT_URL}/share/${shareLink.token}`;
+
+    // If a recipient email was provided, notify them (fire-and-forget)
+    if (recipientEmail) {
+      sendShareNotificationEmail(recipientEmail, file.name, shareUrl, !!hashedPassword);
+    }
+
+    res.status(201).json({
+      shareLink: {
+        id: shareLink.id,
+        token: shareLink.token,
+        url: shareUrl,
+        hasPassword: !!hashedPassword,
+        expiresAt: shareLink.expiresAt,
+        maxDownloads: shareLink.maxDownloads,
+      },
+    });
     } catch (err) {
       console.error("Create share link error:", err);
       res.status(500).json({ error: "Something went wrong" });

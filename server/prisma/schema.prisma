@@ -13,6 +13,19 @@ model User {
   email     String   @unique
   password  String
   files     File[]
+  folders   Folder[]
+  createdAt DateTime @default(now())
+}
+
+model Folder {
+  id        String   @id @default(cuid())
+  name      String
+  owner     User     @relation(fields: [ownerId], references: [id])
+  ownerId   String
+  parent    Folder?  @relation("FolderToFolder", fields: [parentId], references: [id], onDelete: Cascade)
+  parentId  String?
+  children  Folder[] @relation("FolderToFolder")
+  files     File[]
   createdAt DateTime @default(now())
 }
 
@@ -25,6 +38,8 @@ model File {
   uploadedAt   DateTime?
   owner        User        @relation(fields: [ownerId], references: [id])
   ownerId      String
+  folder       Folder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  folderId     String?
   createdAt    DateTime    @default(now())
   shareLinks   ShareLink[]
 }
@@ -40,4 +55,32 @@ model ShareLink {
   maxDownloads Int?
   downloadCount Int      @default(0)
   createdAt   DateTime  @default(now())
+}
+
+enum TeamRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+model Team {
+  id        String       @id @default(cuid())
+  name      String
+  createdAt DateTime     @default(now())
+  members   TeamMember[]
+  files     File[]
+  folders   Folder[]
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  role      TeamRole @default(VIEWER)
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId]) // a user can only be in a team once
 }
