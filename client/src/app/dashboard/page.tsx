@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import ShareModal from "@/components/ShareModal";
+import CreateFolderModal from "@/components/CreateFolderModal";
 import { shouldUseChunkedUpload, uploadFileChunked } from "@/lib/chunkedUpload";
 import { Folder, File as FileIcon, UploadCloud, Trash2, Download, Share2, LogOut, Users, FolderPlus, Home, ChevronRight, Edit2 } from "lucide-react";
 
@@ -31,6 +32,7 @@ export default function DashboardPage() {
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState("");
   const [shareModalFile, setShareModalFile] = useState<FileItem | null>(null);
+  const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
   // Folder navigation state
@@ -78,18 +80,12 @@ export default function DashboardPage() {
     setCurrentFolderId(newCrumbs[newCrumbs.length - 1].id);
   };
 
-  const handleCreateFolder = async () => {
-    const name = prompt("Folder name:");
-    if (!name) return;
-    try {
-      await api.post("/api/folders", {
-        name,
-        parentId: currentFolderId,
-      });
-      fetchContents(currentFolderId);
-    } catch (err: any) {
-      setError(err.response?.data?.error || "Failed to create folder");
-    }
+  const handleCreateFolder = async (name: string) => {
+    await api.post("/api/folders", {
+      name,
+      parentId: currentFolderId,
+    });
+    fetchContents(currentFolderId);
   };
 
   const handleDeleteFolder = async (folderId: string) => {
@@ -214,7 +210,7 @@ export default function DashboardPage() {
             <Users size={16} /> Teams
           </button>
           <button
-            onClick={handleCreateFolder}
+            onClick={() => setIsCreateFolderOpen(true)}
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-all shadow-md hover:shadow-lg"
           >
             <FolderPlus size={16} /> New Folder
@@ -404,6 +400,12 @@ export default function DashboardPage() {
           onClose={() => setShareModalFile(null)}
         />
       )}
+
+      <CreateFolderModal
+        isOpen={isCreateFolderOpen}
+        onClose={() => setIsCreateFolderOpen(false)}
+        onCreate={handleCreateFolder}
+      />
     </div>
   );
 }
