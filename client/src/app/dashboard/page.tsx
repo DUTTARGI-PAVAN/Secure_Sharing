@@ -34,6 +34,7 @@ export default function DashboardPage() {
   const [shareModalFile, setShareModalFile] = useState<FileItem | null>(null);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [notifications, setNotifications] = useState<string[]>([]);
 
   // Folder navigation state
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -47,6 +48,10 @@ export default function DashboardPage() {
     }
     fetchContents(currentFolderId);
   }, [currentFolderId]);
+
+  useEffect(() => {
+    checkNotifications();
+  }, []);
 
   const fetchContents = async (folderId: string | null) => {
     setLoading(true);
@@ -192,6 +197,18 @@ export default function DashboardPage() {
     router.push("/login");
   };
 
+  const checkNotifications = async () => {
+    try {
+      const { data } = await api.get("/api/notifications");
+      if (data.notifications.length > 0) {
+        setNotifications(data.notifications.map((n: any) => n.message));
+        await api.patch("/api/notifications/mark-read");
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const formatSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -200,6 +217,26 @@ export default function DashboardPage() {
 
   return (
     <div className="flex-1 p-6 md:p-8 max-w-5xl mx-auto w-full transition-all">
+      {notifications.length > 0 && (
+        <div className="fixed top-4 right-4 z-50 space-y-2 max-w-sm">
+          {notifications.map((msg, i) => (
+            <div
+              key={i}
+              className="bg-white border border-yellow-300 shadow-lg rounded-lg p-4 flex justify-between items-start gap-3"
+            >
+              <p className="text-sm text-gray-700">⚠️ {msg}</p>
+              <button
+                onClick={() =>
+                  setNotifications((prev) => prev.filter((_, idx) => idx !== i))
+                }
+                className="text-gray-400 hover:text-black shrink-0"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">My Files</h1>
         <div className="flex gap-3 items-center">

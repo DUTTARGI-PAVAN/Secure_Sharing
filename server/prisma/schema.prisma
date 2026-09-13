@@ -15,6 +15,7 @@ model User {
   files       File[]
   folders     Folder[]
   teamMembers TeamMember[]
+  notifications Notification[]
   createdAt   DateTime     @default(now())
 }
 
@@ -87,4 +88,13 @@ model TeamMember {
   createdAt DateTime @default(now())
 
   @@unique([teamId, userId]) // a user can only be in a team once
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
 }
